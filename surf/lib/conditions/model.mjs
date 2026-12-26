@@ -178,10 +178,47 @@ export function tideAt(tides, time, c) {
           : "Falling",
   };
 }
+// Preserve the highest triggering gust and every cause, including when a
+// different sample supplies the window's weakest waves or lesson score.
+export function windowReview(samples) {
+  const causes = samples.map((h) => h.review).filter(Boolean);
+  if (!causes.length) return null;
+  return {
+    gust: causes.reduce((peak, r) => finite(r.gust) ? Math.max(peak ?? 0, r.gust) : peak, null),
+    gustLimit: causes[0].gustLimit,
+    wind: causes.some((r) => r.wind),
+    surf: causes.some((r) => r.surf),
+    storm: causes.some((r) => r.storm),
+  };
+}
+
+function adjustedWindSpeed(h, c) {
+  return (
+    h.windSpeed *
+    c.windExposure *
+    curveValue(bearing(h.windDirection), c.windDirectionCurve) *
+    c.windSectors.reduce((gain, sector) => {
+      const d = bearing(h.windDirection);
+      const inside =
+        sector.from <= sector.to
+          ? d >= sector.from && d <= sector.to
+          : d >= sector.from || d <= sector.to;
+      return gain * (inside ? sector.gain : 1);
+    }, 1)
+  );
+}
+
 export function scoreConditions(h, c) {
   if (!c || c.schemaVersion !== 3)
     throw new Error("A valid database calibration is required.");
   const energy = swellEnergy(h);
+  const gust = finite(h.windGusts) && h.windGusts >= c.severe.gustsAtLeast
+    ? h.windGusts : null;
+  const gustLimit = c.severe.gustsAtLeast;
+  const storm = c.severe.weatherCodes.includes(h.weatherCode);
+  const localWind = finite(h.windSpeed) && finite(h.windDirection)
+    ? adjustedWindSpeed(h, c) : null;
+  const severeWind = finite(localWind) && localWind >= c.severe.windAtLeast;
   const required = [
     "swellHeight",
     "swellPeriod",
@@ -192,10 +229,13 @@ export function scoreConditions(h, c) {
   if (required.some((k) => !finite(h[k])))
     return {
       energy,
+      wave: { score: null, quality: "Unavailable", tone: "unknown" },
+      review: gust !== null || storm || severeWind
+        ? { gust, gustLimit, storm, wind: severeWind, surf: false } : null,
       score: null,
       quality: "Unavailable",
       tone: "unknown",
-      level: "Not assessed",
+      level: gust !== null || storm || severeWind ? "Instructor review" : "Not assessed",
       surfMin: null,
       surfMax: null,
       reasons: ["Swell or wind data is missing."],
@@ -249,18 +289,6 @@ export function scoreConditions(h, c) {
   const surf = Math.sqrt(
     swellComponents.reduce((sum, s) => sum + s.localHeight ** 2, windSea ** 2),
   );
-  const localWind =
-    h.windSpeed *
-    c.windExposure *
-    curveValue(bearing(h.windDirection), c.windDirectionCurve) *
-    c.windSectors.reduce((gain, sector) => {
-      const d = bearing(h.windDirection);
-      const inside =
-        sector.from <= sector.to
-          ? d >= sector.from && d <= sector.to
-          : d >= sector.from || d <= sector.to;
-      return gain * (inside ? sector.gain : 1);
-    }, 1);
   const offshore = angleDifference(
     h.windDirection,
     bearing(c.shoreNormal + 180),
@@ -318,11 +346,17 @@ export function scoreConditions(h, c) {
   if (tooSmall) {
     reasons.unshift("Flat or too small for a surf lesson.");
   }
-  const severe =
-    surf > c.maxLessonSurf ||
-    localWind >= c.severe.windAtLeast ||
-    h.windGusts >= c.severe.gustsAtLeast ||
-    c.severe.weatherCodes.includes(h.weatherCode);
+  // Only wave quality is independent of the severe lesson cap. Keep the
+  // existing score, quality, tone and level for lesson and older API clients.
+  const waveScore = Math.round(clamp(score, 0, 100));
+  const band = c.qualityBands.find((b) => waveScore >= b.minimumScore);
+  const wave = {
+    score: waveScore,
+    quality: tooSmall ? "Flat / too small" : band.label,
+    tone: band.tone,
+  };
+  const large = surf > c.maxLessonSurf;
+  const severe = large || severeWind || gust !== null || storm;
   let level = tooSmall
     ? "Too small"
     : (
@@ -343,9 +377,7 @@ export function scoreConditions(h, c) {
   if (severe) {
     level = "Instructor review";
     score = Math.min(score, c.severe.scoreCap);
-    reasons.push(
-      "Large surf, strong wind or thunderstorms: reassess before teaching.",
-    );
+    reasons.push("Reassess before teaching.");
   }
   if (!reasons.length)
     reasons.push(
@@ -354,6 +386,8 @@ export function scoreConditions(h, c) {
   score = Math.round(clamp(score, 0, 100));
   return {
     score,
+    wave,
+    review: severe ? { gust, gustLimit, wind: severeWind, surf: large, storm } : null,
     energy,
     engineVersion,
     calibrationSchemaVersion: c.schemaVersion,
@@ -378,7 +412,7 @@ export function interpolateHour(hours, time) {
   const i = hours.findIndex((h) => h.time >= t),
     b = hours[i],
     a = hours[Math.max(0, i - 1)];
-  if (b.time - a.time > 3600000) return null;
+  if (t !== b.time && b.time - a.time > 3600000) return null;
   const f = a.time === b.time ? 0 : (t - a.time) / (b.time - a.time),
     out = { time: t };
   for (const key of [
@@ -453,18 +487,24 @@ export function lessonWindow(forecast, start, duration, c) {
     Advanced: 3,
     "Instructor review": 4,
   };
-  const requiredLevel = assessed.length
+  const review = windowReview(samples);
+  const requiredLevel = review ? "Instructor review" : assessed.length
     ? assessed.reduce((a, b) =>
         (levelRank[a.level] || 0) > (levelRank[b.level] || 0) ? a : b,
       ).level
     : "Not assessed";
   return {
     requiredLevel,
+    review,
+    waveWorst: assessed.length
+      ? assessed.reduce((a, b) => a.wave.score < b.wave.score ? a : b)
+      : null,
     start: samples[0],
     end: samples.at(-1),
     samples,
     complete: assessed.length === samples.length,
-    worst: assessed.length
+    // A missing wave sample can still have a known severe weather trigger.
+    worst: assessed.length && !samples.some((s) => s.review && s.score === null)
       ? assessed.reduce((a, b) => (a.score < b.score ? a : b))
       : null,
     surfMin: assessed.length

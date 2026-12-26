@@ -94,8 +94,8 @@ test("catalogue searches ignore accents and quality filters cannot include stale
     },
   ];
   const summary = {
-    a: { condition: { tone: "good", level: "Advanced" } },
-    b: { condition: { tone: "good", level: "Beginner" }, stale: true },
+    a: { condition: { wave: { tone: "good" }, level: "Advanced" } },
+    b: { condition: { wave: { tone: "good" }, level: "Beginner" }, stale: true },
   };
   assert.equal(filterSpots(entries, summary, { search: "sao joao" }).length, 1);
   assert.equal(
@@ -123,7 +123,7 @@ test("hour previews follow the cursor without truncating the available list or l
 test("tile experience omits non-applicable values and weather icons distinguish real provider codes", () => {
   assert.equal(meaningfulExperience("Too small"), "");
   assert.equal(meaningfulExperience(null), "");
-  assert.equal(meaningfulExperience("Instructor review"), "Advanced");
+  assert.equal(meaningfulExperience("Instructor review"), "Instructor review");
   assert.deepEqual([0, 2, 3, 61, 71, 95, null].map(weatherIcon), [
     "sun",
     "cloud-sun",

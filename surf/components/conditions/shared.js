@@ -166,36 +166,60 @@ export function SwellComponents({ condition }) {
   );
 }
 export function Score({ condition, compact = false }) {
-  const c = condition || {};
+  const { t } = useLocale();
+  const c = condition?.wave || {};
   return (
     <span
       className={`surf-score ${c.tone || "unknown"} ${compact ? "compact" : ""}`}
     >
+      <small>{t("Wave quality")}</small>
       <strong>
         <span>{c.score == null ? "—" : c.score}</span>
         <span>{c.score == null ? "" : "/100"}</span>
       </strong>
-      <QualityLabel condition={c} />
+      <QualityLabel condition={c} provisional={condition?.provisional} />
     </span>
   );
 }
-export function QualityLabel({ condition }) {
+export function QualityLabel({ condition, provisional = condition?.provisional }) {
   const { t } = useLocale();
   return (
     <span className={`quality-label ${condition?.tone || "unknown"}`}>
       <span className="quality-dot" aria-hidden="true" />
       <span>
-        {`${t(condition?.quality || "Unavailable")}${condition?.provisional ? t(" · partial") : ""}`}
+        {`${t(condition?.quality || "Unavailable")}${provisional ? t(" · partial") : ""}`}
       </span>
     </span>
   );
 }
 export function experienceLabel(level) {
-  return level === "Instructor review"
-    ? "Advanced"
-    : level === "Too small"
-      ? "Not applicable"
-      : level || "Not assessed";
+  return level === "Too small" ? "Not applicable" : level || "Not assessed";
+}
+
+export function reviewCauses(review, t, value, compact = false) {
+  if (!review) return "";
+  return [
+    finite(review.gust) && (compact
+      ? t("Gusts {1}", { 1: value(review.gust, " km/h", 1) })
+      : t("Forecast gusts {1} · review threshold {2}", {
+          1: value(review.gust, " km/h", 1),
+          2: value(review.gustLimit, " km/h", 1),
+        })),
+    review.wind && t("Strong wind"),
+    review.surf && t("Large surf"),
+    review.storm && t("Thunderstorms"),
+  ].filter(Boolean).join(" · ");
+}
+
+export function ReviewNotice({ review, compact = false }) {
+  const { t, value } = useForecastDisplay();
+  if (!review) return null;
+  return (
+    <span className={compact ? "review-tag" : "review-notice forecast-notice warning"}>
+      <strong>{t("Instructor review")}</strong>
+      <span>{reviewCauses(review, t, value, compact)}</span>
+    </span>
+  );
 }
 export function Experience({ level }) {
   const { t } = useLocale();
@@ -255,15 +279,16 @@ export function AssessmentMetrics({
   level = condition?.level,
   lesson = false,
 }) {
+  const rating = lesson ? condition : condition?.wave;
   const { t } = useLocale();
   return (
     <>
       <Metric
-        label="Surf quality"
+        label={lesson ? "Lesson suitability" : "Wave quality"}
         note={
-          condition?.score == null ? undefined : (
+          rating?.score == null ? undefined : (
             <>
-              <QualityLabel condition={condition} />
+              <QualityLabel condition={rating} provisional={condition.provisional} />
               {lesson && (
                 <span className="assessment-context">{t("Lowest during the lesson")}</span>
               )}
@@ -271,8 +296,8 @@ export function AssessmentMetrics({
           )
         }
       >
-        <span className={`quality-value ${condition?.tone || "unknown"}`}>
-          {condition?.score == null ? t("Unavailable") : `${condition.score}/100`}
+        <span className={`quality-value ${rating?.tone || "unknown"}`}>
+          {rating?.score == null ? t("Unavailable") : `${rating.score}/100`}
         </span>
       </Metric>
       <Metric
@@ -319,7 +344,8 @@ export function OceanMetricsHelp() {
   return (
     <details className="ocean-metric-help">
       <summary>{t("Forecast guide")}</summary>
-      <p>{t("Quality and required experience are separate: good surf can still need advanced skills. Arrows show travel direction; degrees show where wind and swell come from. Tide heights are relative to mean sea level (MSL).")}</p>
+      <p>{t("Wave quality does not assess safety. Check local hazards and lesson suitability separately.")}</p>
+      <p>{t("Arrows show travel direction. Bearings show where wind and swell come from. Tide heights are relative to mean sea level.")}</p>
       <p>{t("Swell energy is measured offshore, before local sheltering, in kJ/m². Estimated power (kW/m) also accounts for period. Partial values use only available swell components. Higher energy does not mean better surf.")}</p>
       <p>{t("Water temperature is a sea-surface estimate and may differ near the beach. Its forecast covers fewer days than waves.")}</p>
     </details>
@@ -364,13 +390,14 @@ export function LessonConditions({ lesson, onForecast }) {
         <p className="muted">{t(d.unavailable)}</p>
       ) : w ? (
         <>
+          <ReviewNotice review={w.review} />
           {mismatch && (
             <div className="forecast-notice warning" role="status">{t("The forecast is more demanding than this {1} lesson. Review the spot, timing and group before teaching.", { 1: t(lesson.difficulty).toLowerCase() })}</div>
           )}
           {!w.complete && (
             <div className="forecast-notice">
-              {w.worst
-                ? t("Part of this lesson is outside the available wave or wind forecast. The summary covers only the available hours.")
+              {w.waveWorst
+                ? t("Some wave or wind data is missing. Scores cover only the available hours.")
                 : t("Wave and wind conditions are not yet available for this lesson time. The forecast will appear automatically when it enters the 16-day window.")}
             </div>
           )}
@@ -380,6 +407,12 @@ export function LessonConditions({ lesson, onForecast }) {
               level={w.requiredLevel}
               lesson
             />
+            {w.waveWorst?.wave && (
+              <Metric label="Wave quality" note={t("Lowest during the lesson")}>
+                {`${w.waveWorst.wave.score}/100`}
+                <QualityLabel condition={w.waveWorst.wave} provisional={w.waveWorst.provisional} />
+              </Metric>
+            )}
             <Metric label={"Estimated surf range"} note={t("Across the lesson")}>
               {finite(w.surfMin)
                 ? `${value(w.surfMin)}–${value(w.surfMax)} m`

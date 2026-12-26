@@ -15,7 +15,7 @@ import {
 } from "../../lib/conditions/presentation.mjs";
 import { createSummaryCache, summaryContextLabel, summaryTimeLabel } from "../../lib/conditions/spot-summaries.mjs";
 import Icon from "../icon";
-import { localCompass, useForecastDisplay } from "./shared";
+import { localCompass, ReviewNotice, useForecastDisplay } from "./shared";
 
 export function useConditionsClock() {
   const [now, setNow] = useState(null);
@@ -36,8 +36,9 @@ export function useConditionsClock() {
   return now;
 }
 
-export function TileExperience({ level }) {
+export function TileExperience({ level, review }) {
   const { t } = useLocale();
+  if (review) return <ReviewNotice review={review} compact />;
   const text = meaningfulExperience(level);
   return (
     <span className="tile-experience">
@@ -126,11 +127,11 @@ function SpotCard({ entry, summary, selected, onChoose, now }) {
   const { locale, t, value } = useForecastDisplay();
   const { spot, distance } = entry;
   const h = summary?.condition;
-  const quality = h?.quality || "Unavailable";
+  const quality = h?.wave?.quality || "Unavailable";
   return (
     <button
       type="button"
-      className={`spot-card quality-tile ${summary?.stale ? "unknown" : h?.tone || "unknown"} ${selected ? "selected" : ""}`}
+      className={`spot-card quality-tile ${summary?.stale ? "unknown" : h?.wave?.tone || "unknown"} ${selected ? "selected" : ""}`}
       aria-pressed={selected}
       onClick={() => onChoose(spot, summary)}
       data-spot-id={spot.id}
@@ -153,7 +154,7 @@ function SpotCard({ entry, summary, selected, onChoose, now }) {
           <span>{t("Loading…")}</span>
         ) : (
           <span>
-            <span>{t(quality)}</span>
+            <span>{t("Waves · {1}", { 1: t(quality) })}</span>
             {finite(h?.surfMin) && (
               <>
                 <span className="spot-card-separator"> · </span>
@@ -173,10 +174,10 @@ function SpotCard({ entry, summary, selected, onChoose, now }) {
       )}
       {h && (
         <span className="sr-only">
-          {t("Best daylight window for {1}: {2}. Colour and values at the window’s weakest hour: {3} in {4}.", { 1: summary.day, 2: summary.window?.label, 3: hourLabel(summary.at, spot.timezone), 4: spot.timezone })}
+          {t("Best waves on {1} from {2}. Lowest wave quality at {3} in {4}. Review covers the whole window.", { 1: summary.day, 2: summary.window?.label, 3: hourLabel(summary.at, spot.timezone), 4: spot.timezone })}
         </span>
       )}
-      <TileExperience level={h?.level} />
+      <TileExperience level={h?.level} review={h?.review} />
     </button>
   );
 }
@@ -329,6 +330,7 @@ export default function SpotBrowser({
           <p className="spot-comparison-time">
             {t("{1} · Local times", { 1: summaryContextLabel(displayed, summaries, now, day, { locale, t }) })}
           </p>
+          <p className="wave-guide">{t("Wave quality does not assess safety. Check local hazards and lesson suitability separately.")}</p>
         </div>
         <div className="actions">
           {!catalogue && (
@@ -413,7 +415,7 @@ export default function SpotBrowser({
               ]}
             />
             <SelectField
-              label={t("Surf quality")}
+              label={t("Wave quality")}
               value={filters.quality}
               onChange={(e) => setFilter("quality", e.target.value)}
               options={[
@@ -430,9 +432,9 @@ export default function SpotBrowser({
               onChange={(e) => setFilter("level", e.target.value)}
               options={[
                 { value: "", label: t("Any experience") },
-                ...["Beginner", "Intermediate", "Advanced"].map((l) => ({
+                ...["Beginner", "Intermediate", "Advanced", "Instructor review"].map((l) => ({
                   value: l,
-                  label: l,
+                  label: t(l),
                 })),
               ]}
             />

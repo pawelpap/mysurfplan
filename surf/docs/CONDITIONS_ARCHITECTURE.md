@@ -65,6 +65,10 @@ The default period reference is 10 seconds and exponent is 0.35; both are stored
 
 Tide suitability affects quality, while local wind affects both quality and experience assessment. They do not directly change the estimated surf-height range in the current implementation. The wave-height calculation above is separate from the quality score below.
 
+From 26 December 2026, `database-surf-v4` returns wave quality in `wave.score`, `wave.quality` and `wave.tone`. These describe waves only. The original top-level fields keep the lesson limits. A severe trigger sets `level` to Instructor review and `review` records the causes, including the raw forecast gust and the configured threshold. No database or calibration change is required.
+
+The calendar and spot comparison rank complete daylight windows by their weakest wave quality. They retain the most demanding level, all review causes and the highest triggering gust across the selected window. A wave quality filter is independent of the experience filter. Lessons retain the lowest suitability and separately show the lowest wave quality. If a severe trigger occurs in a sample without enough data to score, lesson suitability is unavailable and instructor review remains visible.
+
 Quality combines height suitability (40%), wind (30%), period (15%) and tide suitability (15%). Missing tide produces a clearly labelled partial score using the other weights. Low swell for a particular break reduces the score. Quality labels are Good at 75+, Fair at 50+, Poor at 30+ and Unfavourable below 30. Central surf below 0.3 m is labelled Flat / too small and capped at 25 × surf / 0.3; the size ceiling then rises continuously through 49 at 0.5 m to 100 at 0.65 m. This prevents a small height difference from jumping directly from Poor to Good. Favourable wind or tide cannot make flat surf green.
 
 These numerical settings describe the initial database profiles, not constants embedded in the engine. On 6 September, the three São Pedro spot configurations were tuned to allow a 60-point ceiling at 0.45 m of central surf, while retaining the 0.3 m flat threshold and 100-point ceiling at 0.65 m. Their directional exposure now retains useful WNW swell around 280–283° and decreases sharply towards 290°. Tide, wind, swell thresholds and severe-condition constraints still determine the score beneath that ceiling. See the [dated calibration record](archive/calibration/CALIBRATION_2026-09-06_SAO_PEDRO.md) for the evidence, exact curves and preserved break differences.
@@ -77,7 +81,7 @@ Experience is independent of quality:
 | Surf up to 0.9 m, adjusted wind up to 18 km/h, period up to 14 s                                                            | Beginner                              |
 | Surf up to 1.6 m and adjusted wind up to 25 km/h                                                                            | Intermediate                          |
 | More demanding conditions                                                                                                   | Advanced                              |
-| Surf above the spot's lesson limit (default 2.5 m), adjusted wind at least 35 km/h, gusts at least 45 km/h or thunderstorms | Advanced; score capped at 25           |
+| Surf above the spot's lesson limit (default 2.5 m), adjusted wind at least 35 km/h, gusts at least 45 km/h or thunderstorms | Instructor review, lesson score ≤ 25           |
 
 A break's minimum level can raise the required experience. These thresholds do not model currents, shorebreak, exposed rocks, individual competence or local closures. Lessons show the highest required level and lowest quality across the start, each intervening forecast hour and the end. They warn if that experience exceeds the lesson's advertised level. Instructor judgement at the beach remains necessary.
 
