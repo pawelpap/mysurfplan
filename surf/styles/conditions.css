@@ -278,6 +278,44 @@
   width: 16px;
   height: 16px;
 }
+.spot-browser .wave-guide {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+  margin: 4px 0 0;
+  max-width: 62ch;
+}
+.review-tag,
+.review-notice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  align-items: baseline;
+  overflow-wrap: anywhere;
+}
+.review-tag {
+  margin-top: auto;
+  padding: 5px 7px;
+  font-size: 11px;
+  line-height: 1.4;
+  border: 1px solid var(--danger-line);
+  border-radius: 6px;
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.review-tag strong,
+.review-notice strong {
+  font-weight: 600;
+}
+.chart-quality-legend i.chart-review-key {
+  background: var(--danger);
+  height: 3px;
+  border: none;
+}
+.forecast-hour .surf-score small {
+  font-size: 10px;
+  color: var(--muted);
+}
 .tile-directions {
   display: grid;
   gap: 3px;
@@ -837,6 +875,11 @@
   }
   .hour-experience {
     display: none;
+  }
+  .hour-experience.needs-review {
+    display: block;
+    grid-column: 1 / -1;
+    order: 1;
   }
   .hour-wind {
     display: none;

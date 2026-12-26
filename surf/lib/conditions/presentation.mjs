@@ -24,8 +24,7 @@ export function calendarDays(dates) {
 }
 
 export function meaningfulExperience(level) {
-  if (level === "Instructor review") return "Advanced";
-  return ["Beginner", "Intermediate", "Advanced"].includes(level) ? level : "";
+  return ["Beginner", "Intermediate", "Advanced", "Instructor review"].includes(level) ? level : "";
 }
 
 export function weatherIcon(code) {
@@ -73,7 +72,7 @@ export function filterSpots(entries, summaries, filters = {}) {
       (!filters.region || spot.region === filters.region) &&
       (!filters.distance ||
         (finite(distance) && distance <= Number(filters.distance))) &&
-      (!filters.quality || (!summary?.stale && h?.tone === filters.quality)) &&
+      (!filters.quality || (!summary?.stale && h?.wave?.tone === filters.quality)) &&
       (!filters.level ||
         (!summary?.stale && meaningfulExperience(h?.level) === filters.level))
     );

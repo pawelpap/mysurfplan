@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { finite, hourLabel } from "../../lib/conditions/model.mjs";
-import { QualityLabel, useForecastDisplay } from "./shared";
+import { QualityLabel, reviewCauses, useForecastDisplay } from "./shared";
 import { useChartInteraction } from "./chart-interaction";
 import Icon from "../icon";
 
@@ -111,7 +111,7 @@ export default function SurfChart({
                 ? Math.max(start, Math.min(end, selectedTime))
                 : start
             }
-            aria-valuetext={`${hourLabel(selectedTime || start, timezone)}, ${t(condition?.quality || "Unavailable")}`}
+            aria-valuetext={`${hourLabel(selectedTime || start, timezone)}, ${t("Waves · {1}", { 1: t(condition?.wave?.quality || "Unavailable") })}${condition?.review ? `, ${t("Instructor review")}, ${reviewCauses(condition.review, t, value, true)}` : ""}`}
             {...interaction}
           >
             <title>{t("Local surf range and offshore swell energy, with hourly surf quality")}</title>
@@ -120,18 +120,20 @@ export default function SurfChart({
               const b =
                 i === hours.length - 1 ? end : (h.time + hours[i + 1].time) / 2;
               return (
-                <rect
-                  key={h.time}
-                  x={x(a)}
-                  width={Math.max(0, x(b) - x(a))}
-                  y="50"
-                  height="140"
-                  fill={
-                    h.tone && h.tone !== "unknown"
-                      ? `var(--quality-${h.tone}-bg)`
-                      : "var(--surface-subtle)"
-                  }
-                />
+                <g key={h.time}>
+                  <rect
+                    x={x(a)}
+                    width={Math.max(0, x(b) - x(a))}
+                    y="50"
+                    height="140"
+                    fill={
+                      h.wave?.tone && h.wave.tone !== "unknown"
+                        ? `var(--quality-${h.wave.tone}-bg)`
+                        : "var(--surface-subtle)"
+                    }
+                  />
+                  {h.review && <line x1={x(a)} x2={x(b)} y1="51" y2="51" stroke="var(--danger)" strokeWidth="3" />}
+                </g>
               );
             })}
             {[0, 1, 2, 3].map((i) => (
@@ -248,12 +250,16 @@ export default function SurfChart({
           </svg>
           <div className="chart-caption">
             <span>{t("Local surf range · offshore swell energy")}</span>
-            <QualityLabel condition={condition} />
+            <QualityLabel condition={condition?.wave} provisional={condition?.provisional} />
           </div>
           <div
             className="chart-quality-legend"
             aria-label={t("Background shows surf quality")}
           >
+            <strong>{t("Wave quality")}</strong>
+            {hours.some((h) => h.review) && (
+              <span><i className="chart-review-key" />{t("Instructor review")}</span>
+            )}
             {[
               ["good", "Good"],
               ["fair", "Fair"],

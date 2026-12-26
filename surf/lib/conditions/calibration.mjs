@@ -1,6 +1,6 @@
 // Schema and calibration values come from PostgreSQL. This module validates
 // their structure and evaluates generic curves; it contains no spot defaults.
-export const engineVersion = "database-surf-v3";
+export const engineVersion = "database-surf-v4";
 export function validateAgainstSchema(value, schema, path = "Calibration") {
   const fail = (reason) => {
     throw new Error(`${path}: ${reason}`);

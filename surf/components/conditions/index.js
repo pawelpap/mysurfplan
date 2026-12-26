@@ -26,6 +26,8 @@ import {
 } from "../../lib/conditions/presentation.mjs";
 import {
   useForecast,
+  ReviewNotice,
+  reviewCauses,
   Score,
   Experience,
   Direction,
@@ -355,7 +357,7 @@ function SpotForecast({
         <div className="section-heading outlook-heading">
           <div>
             <h2>{t("16-day forecast")}</h2>
-            <p>{t("Best daylight window · local times")}</p>
+            <p>{t("Wave quality · best daylight window · local times")}</p>
           </div>
           <div className="forecast-update">
             <ForecastFooter data={d} />
@@ -410,7 +412,7 @@ function SpotForecast({
               const h = window?.condition;
               const dayNumber = Number(day.slice(-2));
               const today = now && dateKey(now, spot.timezone) === day;
-              const label = `${dayLabel(day, locale, "long")}, ${window ? t("best daylight window {1}, {2}", { 1: window.label, 2: t(h.quality) }) : t("no complete daylight window")}${meaningfulExperience(h?.level) ? `, ${t(meaningfulExperience(h.level))}` : ""}`;
+              const label = `${dayLabel(day, locale, "long")}, ${window ? t("best daylight window {1}, {2}", { 1: window.label, 2: t("Waves · {1}", { 1: t(h.wave.quality) }) }) : t("no complete daylight window")}${meaningfulExperience(h?.level) ? `, ${t(meaningfulExperience(h.level))}` : ""}${h?.review ? `, ${reviewCauses(h.review, t, value, true)}` : ""}`;
               if (!available)
                 return (
                   <div
@@ -433,11 +435,11 @@ function SpotForecast({
                 <button
                   type="button"
                   key={day}
-                  className={`calendar-day quality-tile ${h?.tone || "unknown"} ${selected === day ? "selected" : ""} ${weekend ? "weekend" : ""}`}
+                  className={`calendar-day quality-tile ${h?.wave?.tone || "unknown"} ${selected === day ? "selected" : ""} ${weekend ? "weekend" : ""}`}
                   aria-pressed={selected === day}
                   aria-current={today ? "date" : undefined}
                   aria-label={label}
-                  title={window ? t("Colour and values at the window’s weakest hour: {1}", { 1: hourLabel(h.time, spot.timezone) }) : t("Not enough daylight forecast data")}
+                  title={window ? t("Lowest wave quality at {1}. Review covers the whole window.", { 1: hourLabel(h.time, spot.timezone) }) : t("Not enough daylight forecast data")}
                   onClick={() => onDate(day, window ? hourLabel(window.start, spot.timezone) : "12:00")}
                 >
                   <span className="calendar-date">
@@ -457,14 +459,14 @@ function SpotForecast({
                   <span className="calendar-window">{window?.label || t("Window unavailable")}</span>
                   <span className="calendar-quality">
                     <span className="calendar-quality-full">
-                      {t(h?.quality || "Unavailable")}
+                      {t("Waves · {1}", { 1: t(h?.wave?.quality || "Unavailable") })}
                     </span>
                     <span className="calendar-quality-short" aria-hidden="true">
-                      {h?.quality === "Flat / too small"
+                      {h?.wave?.quality === "Flat / too small"
                         ? t("Flat")
-                        : h?.tone === "bad"
+                        : h?.wave?.tone === "bad"
                           ? t("Unfav.")
-                          : t(h?.quality || "Missing")}
+                          : t(h?.wave?.quality || "Missing")}
                     </span>
                   </span>
                   <span className="calendar-surf">
@@ -474,7 +476,7 @@ function SpotForecast({
                       : t("Unavailable")}</span>
                   </span>
                   <TileDirections condition={h} />
-                  <TileExperience level={h?.level} />
+                  <TileExperience level={h?.level} review={h?.review} />
                 </button>
               );
             })}
@@ -503,6 +505,7 @@ function SpotForecast({
         {!finite(selectedTime) && (
           <Message>{t("This local time is skipped or repeated when the clocks change. Choose another time.")}</Message>
         )}
+        <ReviewNotice review={snapshot?.review} />
         <SurfChart
           hours={chartHours}
           timezone={spot.timezone}
@@ -556,7 +559,7 @@ function SpotForecast({
             {value(snapshot?.windSpeed, " km/h", 0)}
             <Direction degrees={snapshot?.windDirection} />
             {finite(snapshot?.windGusts) && (
-              <small>{t("Gusts {1}", { 1: value(snapshot.windGusts, " km/h", 0) })}</small>
+              <small>{t("Gusts {1}", { 1: value(snapshot.windGusts, " km/h", 1) })}</small>
             )}
           </Metric>
           <Metric
@@ -652,8 +655,8 @@ function HourRow({ hour: h, timezone, selected, onSelect, onLessons }) {
           </strong>
         </span>
         <Score condition={h} compact />
-        <span className="hour-experience">
-          <TileExperience level={h.level} />
+        <span className={`hour-experience${h.review ? " needs-review" : ""}`}>
+          <TileExperience level={h.level} review={h.review} />
         </span>
         <span className="hour-wind">
           <Icon name="wind" />
@@ -705,7 +708,7 @@ function HourlyDetails({ condition: h }) {
           {value(h.windSpeed, " km/h", 0)}
           <Direction degrees={h.windDirection} />
           {finite(h.windGusts) && (
-            <small>{t("Gusts {1}", { 1: value(h.windGusts, " km/h", 0) })}</small>
+            <small>{t("Gusts {1}", { 1: value(h.windGusts, " km/h", 1) })}</small>
           )}
         </Metric>
         <Metric

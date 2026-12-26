@@ -152,6 +152,8 @@ export async function getConditions(
     // Public-facing summary only. Never return calibration or full forecast payloads.
     const fields = [
       "time",
+      "wave",
+      "review",
       "score",
       "quality",
       "tone",
